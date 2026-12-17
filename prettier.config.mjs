@@ -1,5 +1,5 @@
 /** @type {import('prettier').Config} */
-module.exports = {
+export default {
   endOfLine: "lf",
   semi: false,
   singleQuote: false,
@@ -7,7 +7,7 @@ module.exports = {
   trailingComma: "es5",
   importOrder: [
     "^(react/(.*)$)|^(react$)",
-    "^(next/(.*)$)|^(next$)",
+    "^(react-router/(.*)$)|^(react-router$)",
     "<THIRD_PARTY_MODULES>",
     "",
     "^types$",
@@ -17,8 +17,8 @@ module.exports = {
     "^@/hooks/(.*)$",
     "^@/components/ui/(.*)$",
     "^@/components/(.*)$",
+    "^@/pages/(.*)$",
     "^@/styles/(.*)$",
-    "^@/app/(.*)$",
     "",
     "^[./]",
   ],

@@ -1,34 +1,24 @@
-"use client"
-
 import { useEffect, useState } from "react"
-import { useRouter, useSearchParams } from "next/navigation"
+import { useNavigate, useParams, useSearchParams } from "react-router"
 
 import {
-  createGame,
   joinGame,
   useGameActions,
   useGameListener,
 } from "@/lib/game-hooks"
-import { type GameState } from "@/lib/game-types"
+import { useDocumentTitle } from "@/lib/use-document-title"
 import { Button } from "@/components/ui/button"
 import ChainReactionGame from "@/components/game/ChainReactionGame"
 
-export default function GamePage({
-  params,
-}: {
-  params: Promise<{ slug: string }>
-}) {
-  const router = useRouter()
-  const searchParams = useSearchParams()
-  const [resolvedSlug, setResolvedSlug] = useState<string | null>(null)
+export function GamePage() {
+  useDocumentTitle("Play · Chain Reaction")
+  const navigate = useNavigate()
+  const { slug } = useParams()
+  const [searchParams] = useSearchParams()
 
-  const gameId = resolvedSlug
+  const gameId = slug
   const playerType = searchParams.get("player") as "host" | "joiner" | null
   const myPlayer: 1 | 2 = playerType === "host" ? 1 : 2
-
-  useEffect(() => {
-    params.then((p) => setResolvedSlug(p.slug))
-  }, [params])
 
   const { gameState, loading, error } = useGameListener(
     gameId || "",
@@ -54,7 +44,7 @@ export default function GamePage({
     return (
       <div className="min-h-screen flex flex-col items-center justify-center">
         <p className="text-red-500 mb-4">Invalid game link</p>
-        <Button onClick={() => router.push("/")}>Go Home</Button>
+        <Button onClick={() => navigate("/")}>Go Home</Button>
       </div>
     )
   }
@@ -72,7 +62,7 @@ export default function GamePage({
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-4">
         <p className="text-red-500">{error}</p>
-        <Button onClick={() => router.push("/")}>Go Home</Button>
+        <Button onClick={() => navigate("/")}>Go Home</Button>
       </div>
     )
   }
@@ -85,7 +75,7 @@ export default function GamePage({
 
   return (
     <ChainReactionGame
-      gameState={gameState as any}
+      gameState={gameState}
       onCellClick={makeMove}
       onReset={resetGame}
       onLeave={leaveGame}
@@ -96,10 +86,7 @@ export default function GamePage({
 
 function WaitingScreen({ gameId }: { gameId: string }) {
   const [copied, setCopied] = useState(false)
-  const gameUrl =
-    typeof window !== "undefined"
-      ? `${window.location.origin}/chain/${gameId}?player=joiner`
-      : ""
+  const gameUrl = `${window.location.origin}/chain/${gameId}?player=joiner`
 
   const handleCopy = async () => {
     await navigator.clipboard.writeText(gameUrl)

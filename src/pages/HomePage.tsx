@@ -1,20 +1,20 @@
-"use client"
-
 import { useState } from "react"
-import { useRouter } from "next/navigation"
+import { useNavigate } from "react-router"
 
 import { createGame } from "@/lib/game-hooks"
+import { useDocumentTitle } from "@/lib/use-document-title"
 import { Button } from "@/components/ui/button"
 
-export default function HomePage() {
+export function HomePage() {
+  useDocumentTitle("Chain Reaction")
   const [loading, setLoading] = useState(false)
-  const router = useRouter()
+  const navigate = useNavigate()
 
   const handleCreateGame = async () => {
     setLoading(true)
     try {
       const gameId = await createGame()
-      router.push(`/chain/${gameId}?player=host`)
+      navigate(`/chain/${gameId}?player=host`)
     } catch (error) {
       console.error("Failed to create game:", error)
       setLoading(false)

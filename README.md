@@ -13,12 +13,24 @@ A turn-based strategy game where you place orbs in cells and trigger chain explo
 
 ```bash
 pnpm install
+cp .env.example .env.local # fill in your Firebase config
 pnpm dev
+```
+
+## Deploy
+
+A static SPA served as an assets-only Cloudflare Worker (`chain`) on https://chain.nandanvarma.com.
+The `VITE_FIREBASE_*` variables (see `.env.example`) are public build-time values and must be present when building.
+
+```bash
+pnpm build
+pnpm deploy
 ```
 
 ## Built with
 
-- [Next.js](https://nextjs.org)
+- [Vite](https://vite.dev) + [React Router](https://reactrouter.com) — SPA routing
 - [React Three Fiber](https://docs.pmnd.rs/react-three-fiber) + [Three.js](https://threejs.org) — 3D board rendering
 - [Firebase](https://firebase.google.com) — realtime multiplayer state
+- [Cloudflare Workers](https://workers.cloudflare.com) — static hosting
 - TypeScript
