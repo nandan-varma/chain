@@ -4,6 +4,8 @@ allowBuilds:
   '@firebase/util': true
   protobufjs: true
   sharp: true
+  esbuild: true
+  workerd: true
 # Transitive via @firebase/firestore; pins to the first patched versions of GHSA advisories.
 overrides:
   re2js: '>=2.8.7'
