@@ -6,7 +6,7 @@ import { useDocumentTitle } from "@/lib/use-document-title"
 import { Button } from "@/components/ui/button"
 
 export function HomePage() {
-  useDocumentTitle("Chain Reaction")
+  useDocumentTitle("Chain Reaction: Two-Player Orb Strategy Game")
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
 
@@ -55,6 +55,13 @@ export function HomePage() {
             <li>First player to clear all opponent orbs wins!</li>
           </ul>
         </div>
+
+        <a
+          href="https://www.nandan.fyi/projects/chain"
+          className="text-xs text-slate-500 transition-colors hover:text-slate-700"
+        >
+          by Nandan Varma
+        </a>
       </div>
     </main>
   )
