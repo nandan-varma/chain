@@ -1,4 +1,5 @@
 import { getApps, initializeApp } from "firebase/app"
+import { getAuth, signInAnonymously } from "firebase/auth"
 import { getDatabase } from "firebase/database"
 
 const firebaseConfig = {
@@ -33,5 +34,20 @@ if (missingConfig.length > 0) {
 
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0]
 const database = getDatabase(app)
+const auth = getAuth(app)
 
-export { app, database }
+let signInPromise: Promise<string> | null = null
+
+/** Signs in anonymously once per browser and resolves to the player's uid. Database rules require it. */
+function ensureSignedIn(): Promise<string> {
+  signInPromise ??= auth
+    .authStateReady()
+    .then(async () => auth.currentUser?.uid ?? (await signInAnonymously(auth)).user.uid)
+    .catch((err: unknown) => {
+      signInPromise = null
+      throw err
+    })
+  return signInPromise
+}
+
+export { app, database, ensureSignedIn }
