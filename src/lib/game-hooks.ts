@@ -9,7 +9,7 @@ import {
   update,
 } from "firebase/database"
 
-import { database } from "./firebase"
+import { database, ensureSignedIn } from "./firebase"
 import {
   applyMove,
   checkVictory,
@@ -29,6 +29,7 @@ function generateSecureGameId(): string {
 }
 
 export async function createGame(): Promise<string> {
+  const uid = await ensureSignedIn()
   const gameId = generateSecureGameId()
   const initialState = createInitialGameState()
   await set(ref(database, `${GAME_REF_PREFIX}/${gameId}`), {
@@ -37,19 +38,23 @@ export async function createGame(): Promise<string> {
     hostConnected: true,
     joinerConnected: false,
     createdBy: "host",
+    hostUid: uid,
     createdAt: Date.now(),
   })
   return gameId
 }
 
 export async function joinGame(gameId: string): Promise<boolean> {
+  const uid = await ensureSignedIn()
   const gameRef = ref(database, `${GAME_REF_PREFIX}/${gameId}`)
   const snapshot = await get(gameRef)
   if (!snapshot.exists()) return false
   const data = snapshot.val()
-  if (data.createdBy === "joiner") return false
+  if (data.hostUid === uid) return false
+  if (data.joinerUid && data.joinerUid !== uid) return false
   await update(gameRef, {
     createdBy: "joiner",
+    joinerUid: uid,
     joinerConnected: true,
     gameStatus: "playing",
   })
@@ -65,17 +70,38 @@ export function useGameListener(gameId: string, playerType: "host" | "joiner") {
     if (!gameId) return
     const gameRef = ref(database, `${GAME_REF_PREFIX}/${gameId}`)
     const disconnect = onDisconnect(gameRef)
-    disconnect.update({
-      [playerType === "host" ? "hostConnected" : "joinerConnected"]: false,
-    })
+    const seatField = playerType === "host" ? "hostUid" : "joinerUid"
+    let disconnectArmed = false
+    let unsubscribe: (() => void) | null = null
+    let cancelled = false
 
-    const unsubscribe = onValue(gameRef, (snapshot) => {
-      const data = snapshot.val()
-      if (!data) {
-        setError("Game not found")
+    ensureSignedIn()
+      .then((uid) => {
+        if (cancelled) return
+        unsubscribe = onValue(gameRef, (snapshot) => {
+          const data = snapshot.val()
+          if (!data) {
+            setError("Game not found")
+            setLoading(false)
+            return
+          }
+          // Rules only accept writes from seated players, so arm the presence hook once this uid holds the seat.
+          if (!disconnectArmed && data[seatField] === uid) {
+            disconnectArmed = true
+            disconnect.update({
+              [playerType === "host" ? "hostConnected" : "joinerConnected"]: false,
+            })
+          }
+          applySnapshot(data)
+        })
+      })
+      .catch((err: unknown) => {
+        console.error("Sign-in failed:", err)
+        setError("Could not connect to the game server")
         setLoading(false)
-        return
-      }
+      })
+
+    function applySnapshot(data: Record<string, unknown> & Partial<GameState>) {
       setGameState({
         board: data.board || [],
         currentPlayer: data.currentPlayer || 1,
@@ -87,10 +113,12 @@ export function useGameListener(gameId: string, playerType: "host" | "joiner") {
         createdBy: data.createdBy || null,
       })
       setLoading(false)
-    })
+    }
+
     return () => {
-      unsubscribe()
-      disconnect.cancel()
+      cancelled = true
+      unsubscribe?.()
+      if (disconnectArmed) disconnect.cancel()
     }
   }, [gameId, playerType])
 
