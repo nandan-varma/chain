@@ -20,15 +20,17 @@ export function GamePage() {
   const playerType = searchParams.get("player") as "host" | "joiner" | null
   const myPlayer: 1 | 2 = playerType === "host" ? 1 : 2
 
-  const { gameState, loading, error } = useGameListener(
+  const [joinError, setJoinError] = useState<string | null>(null)
+  const { gameState, loading, error: listenerError } = useGameListener(
     gameId || "",
     playerType || "host"
   )
-  const { makeMove, resetGame, leaveGame } = useGameActions(
-    gameId || "",
-    playerType || "host",
-    gameState
-  )
+  const {
+    makeMove,
+    resetGame,
+    leaveGame,
+    error: actionError,
+  } = useGameActions(gameId || "", playerType || "host", gameState)
 
   useEffect(() => {
     if (!gameState || !playerType || playerType !== "joiner" || loading) return
@@ -36,9 +38,24 @@ export function GamePage() {
       gameState.gameStatus === "waiting" &&
       gameState.createdBy !== "joiner"
     ) {
-      joinGame(gameId!).catch(console.error)
+      let cancelled = false
+      joinGame(gameId!)
+        .then((result) => {
+          if (cancelled) return
+          if (result === "full") setJoinError("Game is full")
+          else if (result === "missing") setJoinError("Game not found")
+        })
+        .catch((err: unknown) => {
+          console.error("Failed to join game:", err)
+          if (!cancelled) setJoinError("Failed to join game. Please try again.")
+        })
+      return () => {
+        cancelled = true
+      }
     }
   }, [gameState, playerType, loading, gameId])
+
+  const error = joinError ?? listenerError ?? actionError
 
   if (!gameId || !playerType) {
     return (

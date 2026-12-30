@@ -44,21 +44,31 @@ export async function createGame(): Promise<string> {
   return gameId
 }
 
-export async function joinGame(gameId: string): Promise<boolean> {
+export type JoinGameResult = "ok" | "full" | "missing"
+
+export async function joinGame(gameId: string): Promise<JoinGameResult> {
   const uid = await ensureSignedIn()
   const gameRef = ref(database, `${GAME_REF_PREFIX}/${gameId}`)
   const snapshot = await get(gameRef)
-  if (!snapshot.exists()) return false
+  if (!snapshot.exists()) return "missing"
   const data = snapshot.val()
-  if (data.hostUid === uid) return false
-  if (data.joinerUid && data.joinerUid !== uid) return false
-  await update(gameRef, {
-    createdBy: "joiner",
-    joinerUid: uid,
-    joinerConnected: true,
-    gameStatus: "playing",
-  })
-  return true
+  if (data.hostUid === uid) return "full"
+  if (data.joinerUid && data.joinerUid !== uid) return "full"
+  try {
+    await update(gameRef, {
+      createdBy: "joiner",
+      joinerUid: uid,
+      joinerConnected: true,
+      gameStatus: "playing",
+    })
+  } catch (err) {
+    // A competing joiner can take the seat between our read and write; the rule denies the overwrite.
+    if (err instanceof Error && /permission[_ ]denied/i.test(err.message)) {
+      return "full"
+    }
+    throw err
+  }
+  return "ok"
 }
 
 export function useGameListener(gameId: string, playerType: "host" | "joiner") {
@@ -131,6 +141,7 @@ export function useGameActions(
   gameState: GameState | null
 ) {
   const pendingRef = useRef(false)
+  const [error, setError] = useState<string | null>(null)
 
   const makeMove = useCallback(
     async (row: number, col: number) => {
@@ -140,6 +151,7 @@ export function useGameActions(
       if (gameState.currentPlayer !== myPlayer) return
 
       pendingRef.current = true
+      setError(null)
       const gameRef = ref(database, `${GAME_REF_PREFIX}/${gameId}`)
 
       try {
@@ -171,6 +183,7 @@ export function useGameActions(
         })
       } catch (err) {
         console.error("Move failed:", err)
+        setError("Move failed. Please try again.")
       } finally {
         pendingRef.current = false
       }
@@ -190,5 +203,5 @@ export function useGameActions(
     })
   }, [gameId, playerType])
 
-  return { makeMove, resetGame, leaveGame }
+  return { makeMove, resetGame, leaveGame, error }
 }
